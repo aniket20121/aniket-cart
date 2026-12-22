@@ -1,0 +1,55 @@
+rules_version = '2';
+
+// Aniket Cart — users only see their own data.
+// Products/coupons: public read, admin write.
+// Orders: owner (or admin) read; writes only via Netlify Functions (Admin SDK
+// bypasses rules) or admin. Clients can never create/modify orders directly,
+// so prices/stock cannot be tampered with from the browser.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /coupons/{code} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAdmin() || isOwner(resource.data.userId);
+      allow write: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid) || isAdmin();
+
+      match /addresses/{addressId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+      match /cart/{itemId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /wishlist/{itemId} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
