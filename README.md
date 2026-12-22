@@ -21,8 +21,7 @@ Demo mode activates automatically when no `VITE_FIREBASE_*` env vars are set.
 Nothing is paid, ever: Firebase Spark, Netlify free, Razorpay test mode are all free.
 
 ### Demo logins (demo mode only)
-- 👤 User: `user@aniket-cart.demo` / `demo123`
-- 👑 Admin: `admin@aniket-cart.demo` / `admin123`
+- 👤 Demo User / 👑 Demo Admin: one-tap buttons on the login page (local demo mode only, no password; disabled automatically when Firebase is configured)
 - Or sign up with any email/password (stored only in your browser).
 
 ### Demo coupons

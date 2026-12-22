@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useStore, DEMO_ADMIN } from '../store.jsx'
+import { useStore } from '../store.jsx'
 
 export default function Auth() {
-  const { signIn, signUp, firebaseConfigured } = useStore()
+  const { signIn, signUp, demoLogin, firebaseConfigured } = useStore()
   const [mode, setMode] = useState('login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -31,10 +31,10 @@ export default function Auth() {
     } finally { setBusy(false) }
   }
 
-  const quick = async (em, pw) => {
-    setEmail(em); setPassword(pw); setError(''); setBusy(true)
-    try { await signIn(em, pw); nav(next) }
-    catch (err) { setError(err.message) } finally { setBusy(false) }
+  const quick = (role) => {
+    setError('')
+    try { demoLogin(role); nav(next) }
+    catch (err) { setError(err.message) }
   }
 
   return (
@@ -67,12 +67,12 @@ export default function Auth() {
         </button>
         {!firebaseConfigured && (
           <div className="mt-6 border-t border-slate-700/60 pt-4 text-sm space-y-2">
-            <p className="text-slate-400 font-semibold">One-tap demo logins:</p>
-            <button type="button" className="btn-ghost w-full !py-2.5" onClick={() => quick('user@aniket-cart.demo', 'demo123')}>
-              👤 Demo User — user@aniket-cart.demo / demo123
+            <p className="text-slate-400 font-semibold">One-tap demo logins (this browser only, no password):</p>
+            <button type="button" className="btn-ghost w-full !py-2.5" onClick={() => quick('user')}>
+              👤 Continue as Demo User
             </button>
-            <button type="button" className="btn-ghost w-full !py-2.5 !border-rose-400/50 !text-rose-300" onClick={() => quick(DEMO_ADMIN.email, DEMO_ADMIN.password)}>
-              👑 Demo Admin — {DEMO_ADMIN.email} / {DEMO_ADMIN.password}
+            <button type="button" className="btn-ghost w-full !py-2.5 !border-rose-400/50 !text-rose-300" onClick={() => quick('admin')}>
+              👑 Continue as Demo Admin
             </button>
           </div>
         )}

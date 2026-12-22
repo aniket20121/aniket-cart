@@ -6,7 +6,14 @@ import { firebaseConfigured, firebaseSignIn, firebaseSignUp, firebaseSignOut, fe
 
 const KEY = 'aniket-cart-v1'
 export const STEP_MS = Math.max(1, Number(import.meta.env.VITE_DEMO_STEP_MINUTES || 2)) * 60 * 1000
-export const DEMO_ADMIN = { email: 'admin@aniket-cart.demo', password: 'admin123' }
+// Demo accounts exist ONLY in local demo mode (no Firebase configured).
+// They have no password anywhere in this repo: one-tap demoLogin() below is
+// the only way in, and it is hard-blocked when Firebase is configured, so
+// these accounts can never be used against a live backend. Live admin
+// access comes only from a Firebase custom claim (see signIn).
+export const DEMO_ADMIN_EMAIL = 'admin@aniket-cart.demo'
+export const DEMO_USER_EMAIL = 'user@aniket-cart.demo'
+const DEMO_EMAILS = [DEMO_ADMIN_EMAIL, DEMO_USER_EMAIL]
 
 // Demo-only password hashing so plain passwords are not sitting in localStorage.
 // Real auth is Firebase Auth when env vars are configured.
@@ -16,8 +23,8 @@ const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slic
 function seedState() {
   return {
     users: [
-      { id: 'admin1', name: 'Aniket (Admin)', email: DEMO_ADMIN.email, passHash: hash(DEMO_ADMIN.password), role: 'admin' },
-      { id: 'user1', name: 'Demo User', email: 'user@aniket-cart.demo', passHash: hash('demo123'), role: 'user' },
+      { id: 'admin1', name: 'Aniket (Admin)', email: DEMO_ADMIN_EMAIL, passHash: hash(uid('nopw')), role: 'admin' },
+      { id: 'user1', name: 'Demo User', email: DEMO_USER_EMAIL, passHash: hash(uid('nopw')), role: 'user' },
     ],
     currentUserId: null,
     firebaseUser: null,
@@ -38,7 +45,12 @@ function load() {
     if (!raw) return seedState()
     const parsed = JSON.parse(raw)
     if (!parsed.products?.length) return seedState()
-    return { ...seedState(), ...parsed }
+    const merged = { ...seedState(), ...parsed }
+    // Rotate demo-account hashes on every load: demo accounts are one-tap
+    // only (demoLogin), never password-loginable.
+    merged.users = (merged.users || []).map((u) =>
+      DEMO_EMAILS.includes(u.email) ? { ...u, passHash: hash(uid('nopw')) } : u)
+    return merged
   } catch { return seedState() }
 }
 
@@ -84,7 +96,7 @@ export function StoreProvider({ children }) {
     toastTimer.current = setTimeout(() => setToast(''), 2600)
   }
 
-  const user = state.firebaseUser || state.users.find((u) => u.id === state.currentUserId) || null
+  const user = firebaseConfigured ? state.firebaseUser : state.users.find((u) => u.id === state.currentUserId) || null
   const uidKey = user?.id || 'guest'
   const cart = state.carts[uidKey] || []
   const wishlist = state.wishlists[uidKey] || []
@@ -113,6 +125,7 @@ export function StoreProvider({ children }) {
 
     async signUp(name, email, password) {
       email = email.trim().toLowerCase()
+      if (DEMO_EMAILS.includes(email)) throw new Error('That email is reserved for the local demo.')
       if (firebaseConfigured) {
         const fu = await firebaseSignUp(email, password, name)
         patch(() => ({ firebaseUser: { id: fu.uid, name: name || fu.email, email: fu.email, role: 'user' }, currentUserId: null }))
@@ -125,8 +138,19 @@ export function StoreProvider({ children }) {
       showToast('Account created 🎉')
     },
 
+    // One-tap local demo login. Blocked outright in live (Firebase) mode.
+    demoLogin(role) {
+      if (firebaseConfigured) throw new Error('Demo login is disabled when Firebase is configured.')
+      const email = role === 'admin' ? DEMO_ADMIN_EMAIL : DEMO_USER_EMAIL
+      const found = state.users.find((u) => u.email === email)
+      if (!found) throw new Error('Demo account unavailable. Reset demo data and try again.')
+      patch(() => ({ currentUserId: found.id, firebaseUser: null }))
+      showToast(`Welcome back, ${found.name} 👋`)
+    },
+
     async signIn(email, password) {
       email = email.trim().toLowerCase()
+      if (DEMO_EMAILS.includes(email)) throw new Error('Demo accounts have no password — use the one-tap demo buttons (local demo mode only).')
       if (firebaseConfigured) {
         const fu = await firebaseSignIn(email, password)
         let role = 'user'
@@ -136,7 +160,7 @@ export function StoreProvider({ children }) {
         return
       }
       const found = state.users.find((u) => u.email === email && u.passHash === hash(password))
-      if (!found) throw new Error('Wrong email or password. Demo admin: admin@aniket-cart.demo / admin123')
+      if (!found) throw new Error('Wrong email or password.')
       patch(() => ({ currentUserId: found.id }))
       showToast(`Welcome back, ${found.name} 👋`)
     },

@@ -18,7 +18,7 @@ export default function Admin() {
 
   if (!user || !isAdmin) return (
     <main className="max-w-3xl mx-auto px-4 py-10">
-      <EmptyState emoji="👑" title="Admin only" sub="Login with the demo admin account: admin@aniket-cart.demo / admin123" ctaTo="/login?next=/admin" cta="Admin Login" />
+      <EmptyState emoji="👑" title="Admin only" sub="Login with an admin account. In local demo mode, use the one-tap Demo Admin button on the login page." ctaTo="/login?next=/admin" cta="Admin Login" />
     </main>
   )
 
